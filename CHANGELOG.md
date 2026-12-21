@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.2 (2026-12-21)
+
+The two doors into the kit, `SKILL.md` for Claude and `AGENTS.md` for every other agent, are now checked against each
+other, so the standard cannot drift between agents.
+
+### Fixed
+
+- `AGENTS.md` did not mention `--skip` and `--memory` and had no list of the scripts; `SKILL.md` did not list
+  `upgrade_notes.php`. Both are complete now.
+
+### Added
+
+- `tests/check_agents_sync.php` (part of `tests/run.sh`): every option of `audit.php`, every step script and the
+  key terms of the standard must be in both documents, the English and Indonesian README must have the same
+  sections, and `plugin.json` must match the newest CHANGELOG section. A new script that is not documented fails the
+  tests.
+- A test that runs the whole flow (audit, validate notes, render) in an empty environment (`env -i`, no real
+  `HOME`), the way any agent's plain shell sees it.
+
 ## 1.4.1 (2026-12-21)
 
 Fixes the version label of generated rules for a version that has no php-src release branch yet, and proves that a

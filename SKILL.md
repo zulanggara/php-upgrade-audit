@@ -208,6 +208,7 @@ With no arguments, ask which repo(s) to audit and to which PHP version, then con
 | `scripts/audit.php` | One scan of one repo into the history store (`--help` explains the whole flow) |
 | `scripts/detect.php` | Framework, PHP version hints, minified files, non-Composer libraries |
 | `scripts/scan_code.php` | Tokenizer scanner; rules in `scripts/rules.php` (+ `rules_en.php`, sources in `rules_evidence.php`) |
+| `scripts/upgrade_notes.php` | Rules for PHP versions newer than the hand-written catalogue, generated from php-src UPGRADING (used by `scan_code.php`) |
 | `scripts/lint.php` | `php -l` on every file with the target PHP |
 | `scripts/scan_logs.php` | Runtime error logs (CodeIgniter 3, Laravel/Monolog, PHP error_log) grouped and mapped to the rules (also `audit.php --logs`) |
 | `scripts/check_libs.php` | Composer libraries vs target, abandoned packages, security advisories, Packagist suggestions, removed extensions |

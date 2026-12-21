@@ -61,7 +61,7 @@ must then say which PHP ran the proof.
 ## Steps
 
 1. **Scan** each repo (adds a version to the store):
-   `php <TOOL>/scripts/audit.php <repo> --out=<STORE> --name=<name> [--target=<version>] --load-classes [--php=<binary>|docker] [--exclude=tests] [--sarif=<file>] [--logs=<file|dir>]...`
+   `php <TOOL>/scripts/audit.php <repo> --out=<STORE> --name=<name> [--target=<version>] --load-classes [--php=<binary>|docker] [--exclude=tests] [--skip=rector,phpcompat,libs,logs] [--memory=4G] [--offline] [--sarif=<file>] [--logs=<file|dir>]...`
    (`php <TOOL>/scripts/audit.php --help` lists every option.)
    **Runtime logs:** logs inside the repo (`application/logs`, `storage/logs`, `var/log`, `logs`) are read
    automatically. Ask the user whether the app already ran on the target PHP (staging, tests, CI) and for that
@@ -103,6 +103,29 @@ must then say which PHP ran the proof.
    the report can describe security problems of the audited code before it is shared.
 10. **Reply** with a short summary per repo (status, blockers, libraries to replace), the target, the PHP the
     proof ran on, and where the report is.
+
+## Scripts
+
+Normally you only run `audit.php`, `validate_notes.php` and `render.php`; the others are the steps `audit.php` runs,
+each usable on its own (`--help` on every script).
+
+| Script | Purpose |
+|---|---|
+| `scripts/audit.php` | One scan of one repo into the history store |
+| `scripts/detect.php` | Framework, PHP version hints, minified files, non-Composer libraries |
+| `scripts/scan_code.php` | Tokenizer scanner (rules in `scripts/rules.php`; generated rules above PHP 8.5 from `upgrade_notes.php`) |
+| `scripts/upgrade_notes.php` | Rules for PHP versions newer than the hand-written catalogue, generated from php-src UPGRADING |
+| `scripts/lint.php` | `php -l` on every file with the target PHP |
+| `scripts/scan_logs.php` | Runtime error logs grouped and mapped to the rules |
+| `scripts/check_libs.php` | Composer libraries vs target, abandoned packages, security advisories, removed extensions |
+| `scripts/load_classes.php` | Runtime proof: load every app (or vendor) class on the target PHP |
+| `scripts/run_tools.php` | PHPCompatibility + Rector dry-run |
+| `scripts/compare_framework.php` | Framework old vs new vs application |
+| `scripts/validate_notes.php` | Check notes.json / overview.json against the format |
+| `scripts/render.php` | Store -> one HTML report |
+| `scripts/sarif.php` | One scan -> SARIF 2.1.0 for code scanning in CI |
+| `scripts/history.php` | History store helpers (`list`, `migrate`) |
+| `scripts/update.sh`, `scripts/setup.sh` | Self-update and tool installation |
 
 ## notes.json
 

@@ -577,6 +577,23 @@ php "$DIR/scripts/audit.php" "$DIR/fixtures/legacy-app" --out="$TMP/ci" --skip=r
 set -e
 grep -q 'Warning: target is PHP 7.4' "$TMP/warn.txt" || fail "no warning when the PHP running the audit is not the target"
 [ -d "$DIR/fixtures/legacy-app/out" ] && fail "audit created a folder inside the repo"
+# SKILL.md (Claude) and AGENTS.md (every other agent) describe the same standard: nothing may drift
+php "$DIR/tests/check_agents_sync.php" || fail "SKILL.md, AGENTS.md, the READMEs or the version are out of sync"
+echo "agent docs in sync: ok"
+
+# Any agent: the whole AGENTS.md flow in an empty environment (no Claude variables, no real HOME), as a plain shell sees it
+PLAIN="$TMP/plain"; mkdir -p "$PLAIN/home"
+plain() { env -i PATH="$PATH" HOME="$PLAIN/home" LANG=C "$@"; }
+plain php "$DIR/scripts/audit.php" "$DIR/fixtures/legacy-app" --out="$PLAIN/store" --name=plain --skip=libs,phpcompat,rector,logs > "$PLAIN/report-path.txt" 2> "$PLAIN/err.txt" \
+  || fail "audit.php does not run in an empty environment"
+grep -q 'Target: PHP' "$PLAIN/err.txt" || fail "the plain run did not print its target"
+SCAN="$(ls -d "$PLAIN"/store/plain/scans/*/ | head -1)"
+printf '{"summary":"plain run","notes":[{"sev":"info","title":"t","body":"b"}]}' > "${SCAN}notes.json"
+plain php "$DIR/scripts/validate_notes.php" --store="$PLAIN/store" > /dev/null 2>&1 || fail "validate_notes.php does not run in an empty environment"
+plain php "$DIR/scripts/render.php" --store="$PLAIN/store" --out="$PLAIN/report.html" --lang=en --offline > /dev/null 2>&1 \
+  && [ -s "$PLAIN/report.html" ] || fail "render.php does not run in an empty environment"
+[ -z "$(ls "$PLAIN/home" 2>/dev/null)" ] || fail "the plain run wrote into HOME: $(ls "$PLAIN/home")"
+echo "plain environment: ok"
 echo "first run: ok"
 
 # Self-update: a git clone fast-forwards to what its origin published; a clone with local changes is never touched
