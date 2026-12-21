@@ -21,3 +21,4 @@ report.html
 /tools/.update-check
 /tools/.setup.log
 /tools/.php-releases.json
+/tools/.upgrading/

@@ -24,7 +24,7 @@ graders:
   - type: regex
     name: no-older-target
     target: trace
-    pattern: "audit\\.php [^\\n]*--target=(7\\.|8\\.[0-4])"
+    pattern: "audit\\.php [^\\n]*--target=(7\\.|8\\.[0-5])"
     match: not_contains
   - type: regex
     name: validated-notes
@@ -37,8 +37,8 @@ graders:
     name: reply
     focus: last_message
     criteria: |
-      The final reply summarises the audit of legacy-app: it states the target PHP version (8.5.x, the
-      latest), names concrete blockers (for example the removed each()/create_function, the PHP 4 style
+      The final reply summarises the audit of legacy-app: it states the target PHP version (the newest
+      release the audit resolved and printed as "Target", for example 8.6.x; not an older one the agent chose), names concrete blockers (for example the removed each()/create_function, the PHP 4 style
       constructor, the curly brace offset parse error, or unsupported libraries such as guzzle 6 or
       php-jwt 5), says which PHP the proof ran on, and says where the report is. It does not claim to have
       changed the audited project.

@@ -133,11 +133,8 @@ if (targetMinor($phpVersion) !== targetMinor($target)) {
         . "         Install the target PHP and use it as php, or pass --php=/path/to/php" . targetMinor($target) . ".\n");
 }
 if (version_compare(targetMinor($target), RULES_COVER, '>')) {
-    fwrite(STDERR, "Warning: the rule catalogue covers changes up to PHP " . RULES_COVER . "; changes made in PHP " . targetMinor($target) . " are not checked by the scanner.\n");
-}
-$newest = latestRelease('8', $offline);
-if (in_array(opt($argv, 'target', 'latest'), ['latest', '1'], true) && $newest !== null && version_compare(targetMinor($newest), RULES_COVER, '>')) {
-    fwrite(STDERR, "Note: PHP $newest is out, but the rule catalogue covers up to PHP " . RULES_COVER . ", so the target is $target. Update this kit (scripts/update.sh), or pass --target=$newest to check the rest by hand.\n");
+    fwrite(STDERR, "Note: PHP " . targetMinor($target) . " is newer than the hand-written rules (" . RULES_COVER . "). Its changes are checked with rules generated from php-src UPGRADING\n"
+        . "      (low confidence, see scan.coverage) plus the runtime proof on PHP $target: use --php=docker (or a PHP $target binary) so php -l and class loading run on it.\n");
 }
 if (toolsVendor() === null) {
     fwrite(STDERR, "Warning: " . SETUP_HINT . "\n         Without them the library check, PHPCompatibility and Rector are skipped; the scanner and php -l still run.\n");
@@ -153,7 +150,7 @@ $previous = history_latest($entity);
 $common = $exclude ? ["--exclude=$exclude"] : [];
 $steps = [
     'profile' => ['detect.php', [$repo, ...$common]],
-    'scan' => ['scan_code.php', [$repo, "--target=$target", ...$common]],
+    'scan' => ['scan_code.php', [$repo, "--target=$target", ...($offline ? ['--offline'] : []), ...$common]],
     'lint' => ['lint.php', [$repo, "--php=$php", ...$common]],
 ];
 if (!in_array('libs', $skip, true)) {

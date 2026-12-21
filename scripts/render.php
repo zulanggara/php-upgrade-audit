@@ -96,6 +96,8 @@ foreach (history_entities($store) as ['dir' => $dir, 'index' => $index]) {
                 if (isset($rulesEn[$rid])) {
                     $data['scan']['rules'][$rid]['title'] = $rulesEn[$rid][0];
                     $data['scan']['rules'][$rid]['fix'] = $rulesEn[$rid][1];
+                } elseif (isset($meta['en'])) {
+                    [$data['scan']['rules'][$rid]['title'], $data['scan']['rules'][$rid]['fix']] = $meta['en'];
                 }
             }
         }

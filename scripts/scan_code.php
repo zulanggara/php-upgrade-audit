@@ -1,6 +1,6 @@
 <?php
 /**
- * Tokenizer-based PHP 7.x -> 8.5 compatibility scanner. Read-only: it only reads files, never runs them.
+ * Tokenizer-based PHP 7.x -> 8.x compatibility scanner (hand-written rules to 8.5, generated from UPGRADING beyond). Read-only: it only reads files, never runs them.
  *
  * Usage: php scan_code.php <repo> [--target=8.5.12] [--exclude=dir1,dir2] > scan.json
  */
@@ -15,10 +15,12 @@ handleHelp($argv, <<<'HELP'
 Tokenizer-based scanner for removed, deprecated and behaviour-changing PHP features (7.1 -> 8.5).
 Reads files only, never runs them. Normally called by audit.php.
 
-Usage: php scripts/scan_code.php <repo> [--target=8.5.12] [--exclude=a,b] > scan.json
+Usage: php scripts/scan_code.php <repo> [--target=8.5.12] [--exclude=a,b] [--offline] > scan.json
 
-  --target   PHP version you move to (default: latest covered). Rules from later versions are skipped,
+  --target   PHP version you move to (default: the newest release). Rules from later versions are skipped,
              and version checks in the code (PHP_VERSION_ID, is_php(), version_compare) are evaluated with it.
+             Above the hand-written catalogue (PHP 8.5) the rules come from php-src UPGRADING (see "coverage").
+  --offline  Do not fetch UPGRADING; use the cache in tools/.upgrading only.
   --exclude  Extra folders to skip; vendor, node_modules, .git and cache folders are always skipped.
 HELP);
 
@@ -32,6 +34,14 @@ $excludes = excludesFrom($argv);
 $target = targetFrom($argv);
 // Only changes that exist in the target version: a rule added in 8.5 says nothing about a move to 8.3.
 $allRules = require __DIR__ . '/rules.php';
+// A target newer than the hand-written catalogue is checked with rules generated from php-src UPGRADING.
+$coverage = ['rules_cover' => RULES_COVER, 'target_minor' => targetMinor($target), 'generated' => false, 'minors' => [], 'sources' => [], 'errors' => [], 'generated_rules' => 0, 'manual_review' => []];
+if (version_compare(targetMinor($target), RULES_COVER, '>')) {
+    require_once __DIR__ . '/upgrade_notes.php';
+    $gap = gapRules($target, opt($argv, 'offline') !== null);
+    $allRules = array_merge($allRules, $gap['rules']);
+    $coverage = array_merge($coverage, ['generated' => true, 'minors' => $gap['minors'], 'sources' => $gap['sources'], 'errors' => $gap['errors'], 'generated_rules' => count($gap['rules']), 'manual_review' => $gap['manual']]);
+}
 $rules = array_values(array_filter($allRules, fn ($r) => appliesTo($r['ver'], $target)));
 $scanner = new Scanner($rules);
 Scanner::$target = $target;
@@ -51,7 +61,7 @@ foreach ($files as $path) {
 $meta = [];
 $evidence = require __DIR__ . '/rules_evidence.php';
 foreach ($rules as $r) {
-    $meta[$r['id']] = array_intersect_key($r, array_flip(['sev', 'ver', 'conf', 'title', 'fix', 'ref', 'rector']));
+    $meta[$r['id']] = array_intersect_key($r, array_flip(['sev', 'ver', 'conf', 'title', 'fix', 'ref', 'rector', 'gap', 'en']));
     $meta[$r['id']]['evidence'] = array_values(array_merge($evidence[$r['id']] ?? [], $r['evidence'] ?? []));
 }
 printJson([
@@ -63,6 +73,7 @@ printJson([
     'excludes' => $excludes,
     'target' => $target,
     'rules_above_target' => count($allRules) - count($rules),
+    'coverage' => $coverage,
     'findings' => $scanner->findings,
     'rules' => $meta,
 ]);

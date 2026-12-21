@@ -1,0 +1,63 @@
+PHP 8.6 UPGRADE NOTES (fixture: synthetic text in the format of php-src UPGRADING; the names are invented)
+
+1. Backward Incompatible Changes
+2. New Features
+3. Deprecated Functionality
+4. Changed Functions
+5. Removed Extensions and SAPIs
+6. Changes to INI File Handling
+
+========================================
+1. Backward Incompatible Changes
+========================================
+
+- Core:
+  . By-reference foreach loops may now visit previously skipped elements
+    after array compaction. Nothing here names a function.
+  . The gapfx_sum() function now raises a ValueError when the $flags argument
+    is invalid.
+  . The gapfx_removed() function has been removed.
+
+- Widget:
+  . Widget::fetchAll() no longer returns null for an empty result.
+
+========================================
+2. New Features
+========================================
+
+- Core:
+  . Added gapfx_shiny(), which is not a change anyone must act on.
+
+========================================
+3. Deprecated Functionality
+========================================
+
+- Standard:
+  . The gapfx_old() function is now deprecated. Use gapfx_new() instead.
+    RFC: https://wiki.php.net/rfc/example
+  . The GAPFX_LEGACY_MODE constant is now deprecated.
+  . Passing a 3rd argument to gapfx_define() is now deprecated.
+  . The following Widget methods are now deprecated:
+    * Widget::oldMethod()
+    * Widget::otherOldMethod()
+    Use Widget::newMethod() instead.
+
+========================================
+4. Changed Functions
+========================================
+
+- Standard:
+  . gapfx_info() now includes an extra element in its result.
+
+========================================
+5. Removed Extensions and SAPIs
+========================================
+
+- ext/gapext has been removed from the core.
+
+========================================
+6. Changes to INI File Handling
+========================================
+
+- Core:
+  . The gapfx.strict_mode INI directive now defaults to On.

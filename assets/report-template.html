@@ -259,6 +259,12 @@ footer { color: var(--muted); font-size: 13px; margin-top: 40px; padding-top: 16
       lintSum: (p, e, d, f) => `Proof from PHP ${p} (php -l): ${e} error(s), ${d} deprecation(s) in ${f} files`, lintFail: 'Lint failed to run.', noLintErr: 'No parse or fatal errors.', parseErr: 'Parse / fatal errors', compileDep: 'Compile-time deprecations',
       pcSum: (v, n, k) => `PHPCompatibility (testVersion ${v}): ${n} message(s), ${k} kind(s)`, pcFail: 'PHPCompatibility: failed to run', sniff: 'Sniff', type: 'Type', example: 'Example', noMsg: 'No messages.',
       rcSum: (s, n) => `Rector ${s} (dry-run): ${n} file(s) can be changed automatically`, rcFail: 'Rector: failed to run', rcNote: 'This set also contains optional modernisation, e.g. array() to []. Not every change is required for compatibility.', rcRule: 'Rector rule', noChange: 'No changes.',
+      covTitle: (cover, t) => `Coverage for PHP ${t}: rules generated from php-src UPGRADING`,
+      covLead: (c) => `The hand-written rules stop at PHP ${c.rules_cover}. For PHP ${c.target_minor} the scanner read the UPGRADING file of each newer version and turned the symbols it names into ${c.generated_rules} rules of low confidence. They find calls to what a release deprecates or removes; they cannot judge changes that depend on how a function is used. The runtime proof (php -l, class loading) does not depend on them.`,
+      covSource: (s) => `${s.bullets} items read, ${s.rules} rules, ${s.manual_review} to review by hand (${s.from})`,
+      covManualTitle: (n) => `${n} items name no function or constant: read them by hand`,
+      covManualLead: 'These are language or behaviour changes. Compare each with the code and prove it on the target PHP.',
+      covErr: 'Not read',
       current: 'Current', libLink: { packagist: 'Packagist', source: 'Repo', release: 'Release' }, advTitle: (n) => `Known security advisories in the installed versions (${n})`, advCount: (n) => `${n} security advisor${n === 1 ? 'y' : 'ies'}`, advFixed: (v) => `fixed in ${v}`, advNoFix: 'no fixed version that supports the target', advAffected: 'affected', advNotChecked: 'Security advisories were not checked (offline or packagist.org not reachable).', advNone: 'No known security advisory affects the installed versions.', advLead: 'From the Packagist security advisories API (GitHub Advisory Database, FriendsOfPHP), the data <code>composer audit</code> uses. Each one counts as must-fix.', libNotesTitle: (n) => `Upgrade notes for these packages (${n})`, libNotesCount: (n) => `${n} upgrade note(s)`, libNoteWhen: (p, v, to) => `${p} ${v}: applies when upgrading to ${to} or later`, libNoteReplace: (p, v, by) => `${p} ${v}: replace it with ${by}`, provenBy: 'Checked', evidence: 'Evidence', evKind: { 'php.net': 'php.net', rfc: 'RFC', 'php-src': 'php-src', changelog: 'Changelog', release: 'Release', upgrade: 'Upgrade guide', source: 'Source code', issue: 'Issue / PR', cve: 'CVE', advisory: 'Advisory', docs: 'Docs', run: 'Run' }, unsafeLink: 'link removed: not an http(s) address', proofOn: (p, r) => `Verified on PHP ${p}${r ? ': ' + r : ''}`, evRule: 'Sources', suggested: 'Suggested',
       cmpLead: (o, of, n, nf, a) => `<span class="mono">${o}</span> (${of} files) → <span class="mono">${n}</span> (${nf} files), tested against <span class="mono">${a}</span>.`,
       overrideConflicts: 'Override conflicts in the application', apiUsage: 'Uses of removed or changed API', localPatched: 'Locally patched framework files', filesChanged: (c, a, r) => `Files changed · ${a} added · ${r} removed`,
@@ -322,6 +328,12 @@ footer { color: var(--muted); font-size: 13px; margin-top: 40px; padding-top: 16
       lintSum: (p, e, d, f) => `Bukti dari PHP ${p} (php -l): ${e} error, ${d} deprecation dari ${f} file`, lintFail: 'Lint gagal dijalankan.', noLintErr: 'Tidak ada parse error atau fatal error.', parseErr: 'Parse / fatal error', compileDep: 'Deprecation saat kompilasi',
       pcSum: (v, n, k) => `PHPCompatibility (testVersion ${v}): ${n} pesan, ${k} jenis`, pcFail: 'PHPCompatibility: gagal dijalankan', sniff: 'Sniff', type: 'Tipe', example: 'Contoh', noMsg: 'Tidak ada pesan.',
       rcSum: (s, n) => `Rector ${s} (dry-run): ${n} file bisa diubah otomatis`, rcFail: 'Rector: gagal dijalankan', rcNote: 'Set ini juga berisi modernisasi opsional, misalnya array() menjadi []. Tidak semua perubahan wajib untuk kompatibilitas.', rcRule: 'Aturan Rector', noChange: 'Tidak ada perubahan.',
+      covTitle: (cover, t) => `Cakupan PHP ${t}: aturan dibuat otomatis dari UPGRADING php-src`,
+      covLead: (c) => `Aturan tulisan tangan berhenti di PHP ${c.rules_cover}. Untuk PHP ${c.target_minor} scanner membaca file UPGRADING tiap versi yang lebih baru dan mengubah simbol yang disebut menjadi ${c.generated_rules} aturan berkeyakinan rendah. Aturan ini menemukan pemanggilan hal yang di-deprecate atau dihapus; perubahan yang bergantung pada cara pemakaian tidak bisa dinilainya. Bukti runtime (php -l, muat class) tidak bergantung pada aturan ini.`,
+      covSource: (s) => `${s.bullets} butir dibaca, ${s.rules} aturan, ${s.manual_review} perlu dibaca manual (${s.from})`,
+      covManualTitle: (n) => `${n} butir tidak menyebut fungsi atau konstanta: baca manual`,
+      covManualLead: 'Ini perubahan bahasa atau perilaku. Cocokkan tiap butir dengan kode dan buktikan di PHP target.',
+      covErr: 'Tidak terbaca',
       current: 'Saat ini', libLink: { packagist: 'Packagist', source: 'Repo', release: 'Rilis' }, advTitle: (n) => `Security advisory yang mengenai versi terpasang (${n})`, advCount: (n) => `${n} security advisory`, advFixed: (v) => `diperbaiki di ${v}`, advNoFix: 'belum ada versi perbaikan yang mendukung target', advAffected: 'terdampak', advNotChecked: 'Security advisory tidak dicek (offline atau packagist.org tidak terjangkau).', advNone: 'Tidak ada security advisory yang mengenai versi terpasang.', advLead: 'Dari API security advisories Packagist (GitHub Advisory Database, FriendsOfPHP), data yang sama dengan <code>composer audit</code>. Masing-masing dihitung wajib.', libNotesTitle: (n) => `Catatan upgrade untuk package ini (${n})`, libNotesCount: (n) => `${n} catatan upgrade`, libNoteWhen: (p, v, to) => `${p} ${v}: berlaku saat upgrade ke ${to} atau lebih baru`, libNoteReplace: (p, v, by) => `${p} ${v}: ganti dengan ${by}`, provenBy: 'Diuji', evidence: 'Bukti', evKind: { 'php.net': 'php.net', rfc: 'RFC', 'php-src': 'php-src', changelog: 'Changelog', release: 'Rilis', upgrade: 'Panduan upgrade', source: 'Kode sumber', issue: 'Issue / PR', cve: 'CVE', advisory: 'Advisory', docs: 'Dokumentasi', run: 'Uji jalan' }, unsafeLink: 'link dibuang: bukan alamat http(s)', proofOn: (p, r) => `Diuji di PHP ${p}${r ? ': ' + r : ''}`, evRule: 'Sumber', suggested: 'Disarankan',
       cmpLead: (o, of, n, nf, a) => `<span class="mono">${o}</span> (${of} file) → <span class="mono">${n}</span> (${nf} file), diuji terhadap aplikasi <span class="mono">${a}</span>.`,
       overrideConflicts: 'Konflik override di aplikasi', apiUsage: 'Pemakaian API yang hilang/berubah', localPatched: 'File framework dipatch lokal', filesChanged: (c, a, r) => `File berubah · ${a} baru · ${r} dihapus`,
@@ -645,7 +657,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 40px; padding-top: 16
         </div>
         <div class="table-scroll"><table data-role="findings"></table></div>
       </section>
-      ${lintHtml(r.lint)}${runtimeHtml(r.runtime)}${logsHtml(r.logs, (r.scan || {}).rules || {})}${phpcompatHtml(r.phpcompat)}${rectorHtml(r.rector)}`;
+      ${coverageHtml(r.scan)}${lintHtml(r.lint)}${runtimeHtml(r.runtime)}${logsHtml(r.logs, (r.scan || {}).rules || {})}${phpcompatHtml(r.phpcompat)}${rectorHtml(r.rector)}`;
   }
 
   function libRootHtml(libs) {
@@ -717,6 +729,19 @@ footer { color: var(--muted); font-size: 13px; margin-top: 40px; padding-top: 16
       ex.map((e) => `<tr><td class="mono">ext-${esc(e.name)}</td><td>${e.required_by.map((b) => `<span class="tag mono">${esc(b)}</span>`).join('')}</td>
         <td>${e.removed_in ? pill('wajib', T.removedSince(e.removed_in)) : pill('ok', T.available)}</td></tr>`).join('') + '</tbody></table></div></div></details>';
   }
+  function coverageHtml(scan) {
+    const c = (scan || {}).coverage;
+    if (!c || !c.generated) return '';
+    const link = (url, text) => safeUrl(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text);
+    const src = (c.sources || []).map((x) => `<li>${link(x.url, 'PHP ' + x.minor + ' UPGRADING')} · ${x.ok ? esc(T.covSource(x)) : pill('wajib', T.covErr) + ' ' + esc(x.error || '')}</li>`).join('');
+    const manual = c.manual_review || [];
+    return `<details class="block" open><summary>${esc(T.covTitle(c.rules_cover, c.target_minor))}</summary><div>
+      <p class="lead">${esc(T.covLead(c))}</p><ul class="checklist">${src}</ul>
+      ${manual.length ? `<details><summary>${esc(T.covManualTitle(manual.length))}</summary><p class="lead">${esc(T.covManualLead)}</p>
+      <div class="table-scroll"><table><thead><tr><th>PHP</th><th>Section</th><th>UPGRADING</th></tr></thead><tbody>${manual.map((m) => `<tr><td class="mono">${esc(m.minor)}</td><td>${esc(m.section)}${m.ext ? ' / ' + esc(m.ext) : ''}</td><td>${esc(m.text)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    </div></details>`;
+  }
+
   function lintHtml(lint) {
     if (!lint || lint.error) return `<p class="empty">${esc(T.lintFail)}</p>`;
     const errs = lint.errors || [], deps = lint.deprecations || [];

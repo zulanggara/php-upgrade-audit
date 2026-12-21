@@ -98,7 +98,7 @@ function toSarif(array $report, ?string $repo): array
         }
         $m = $meta[$f['rule']] ?? [];
         $sev = $m['sev'] ?? 'info';
-        [$title, $fix] = $en[$f['rule']] ?? [$m['title'] ?? $f['rule'], $m['fix'] ?? ''];
+        [$title, $fix] = $en[$f['rule']] ?? $m['en'] ?? [$m['title'] ?? $f['rule'], $m['fix'] ?? ''];
         $rule($f['rule'], $sev, $title, $fix, $m['ref'] ?? null, ['PHP ' . ($m['ver'] ?? '?')]);
         $detail = isset($f['detail']) && is_array($f['detail']) ? finding_detail_text($f['detail']) . ' ' : '';
         $result($f['rule'], $sev, $detail . rtrim($title, '.') . ". $fix (target PHP $target)" . (($f['guard_state'] ?? '') === '?' ? ' The code is guarded by a check that needs a look by hand.' : ''), $f['file'], (int) $f['line'],

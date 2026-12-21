@@ -5,9 +5,10 @@
 **English** · [Bahasa Indonesia](README.id.md)
 
 A read-only audit kit for moving a PHP codebase to a newer PHP 8 version: PHP 7.x or older 8.x, with Laravel,
-Symfony, WordPress, CodeIgniter or no framework. The default target is the **newest PHP release** of the
-newest minor the rules cover (asked from php.net: 8.5.12 today, and 8.5.12 when offline); any other target
-works too, for example `--target=8.3.30`.
+Symfony, WordPress, CodeIgniter or no framework. The default target is the **newest PHP release** of any
+minor or major (asked from php.net, and 8.5.12 when offline); any other target works too, for example
+`--target=8.3.30`. A release newer than the hand-written rules (8.5) needs no update of this kit: its changes are
+read from php-src `UPGRADING` (see [Newer PHP versions](#newer-php-versions-than-the-rules)).
 
 It is built to be driven by an AI coding agent (a Claude Code skill or plugin, or any agent through
 `AGENTS.md`), but every step is a plain PHP script you can run yourself or in CI.
@@ -17,7 +18,7 @@ per repository, a version history of every scan, and a dashboard.
 
 - [Use it with an AI agent](#use-it-with-an-ai-agent): example prompts, with or without installing first
 - [Install](#install): Claude Code skill or plugin, other agents, by hand
-- [Use it by hand](#use-it-by-hand) · [CI](#ci) · [Choosing the target](#choosing-the-target-php)
+- [Use it by hand](#use-it-by-hand) · [CI](#ci) · [Choosing the target](#choosing-the-target-php) · [Newer PHP versions](#newer-php-versions-than-the-rules)
 - [What it checks](#what-it-checks) · [Evidence](#evidence) · [Report](#report) · [Updates](#updates) · [Privacy](#privacy-and-network) · [Limits](#limits)
 
 ## Use it with an AI agent
@@ -68,10 +69,24 @@ Plain requests work too, Claude picks the skill by itself:
 
 > audit ~/src/my-shop for PHP 8.3 and tell me which libraries block the upgrade
 
+### Latest PHP or a specific version
+
+| You want | Ask / run | Target used |
+|---|---|---|
+| The newest PHP | `/php-upgrade-audit ~/src/shop` (no `--target`) or `--target=latest` | the newest release php.net lists (`8.6.1` today; offline `8.5.12`) |
+| A bare minor | `--target=8.3` | the newest release of 8.3 (e.g. `8.3.36`) |
+| An exact version | `--target=8.4.27` | exactly that version |
+| A major above 8 | `--target=9.0` | accepted; its `UPGRADING` is read when php-src has it, otherwise the audit says so |
+
+`php audit.php <repo> --out=<store>` and `php audit.php <repo> --out=<store> --target=8.3` are the same two cases
+without an agent. The first line printed is `Target: PHP <version>` (with `(latest)` when it was resolved from
+php.net): check it before you read the report. In a chat the plain sentences work as well: "audit this for the
+newest PHP", "audit this for PHP 8.3".
+
 ### Asking for a specific PHP version
 
 The target is whatever you name: `8.3.30`, `8.4.27`, `8.5.12`, a bare minor such as `8.3` (its newest
-release), or `latest` (the default: the newest release of the newest minor the rules cover). Changes introduced after
+release), or `latest` (the default: the newest release of any minor or major). Changes introduced after
 the target are not reported (an audit for 8.3 shows no 8.4/8.5 deprecations), and Rector and
 PHPCompatibility check against the target's minor version. For the runtime proof (`php -l`, class loading)
 the agent needs that PHP version installed, or Docker (`--php=docker`); it tells you when neither is there (see
@@ -172,6 +187,26 @@ Exit codes of every script: `0` ok, `1` wrong usage, `2` environment problem (e.
 refused to write a report that still contains a secret, `10` findings at the `--fail-on` level or above (`wajib` > `deprecated` > `perilaku`). The end of the output
 summarises the findings per level.
 
+## Newer PHP versions than the rules
+
+The rule catalogue (`scripts/rules.php`) is written by hand and stops at PHP 8.5. A newer target is not an error and
+needs no update of the kit:
+
+- `--target=latest` (the default) asks php.net for the newest release of any minor or major, so 8.6, 8.7 or 9.0 are
+  picked up as soon as they are released.
+- For every minor after 8.5 up to the target, `scripts/upgrade_notes.php` reads the `UPGRADING` file of that php-src
+  branch (cached for a day in `tools/.upgrading`; `master` for a version without a branch yet) and turns the
+  functions, methods, constants, class constants, INI directives and removed extensions named in its *Backward
+  Incompatible Changes*, *Deprecated Functionality*, *Removed Extensions* and *Changed Functions* sections into scanner
+  rules. They have the ids `G<minor>-<n>`, **low confidence**, and cite the bullet.
+- A function a bullet only *recommends* ("Use `is_int()` instead") is never flagged. A bullet that is about one way of
+  calling something ("Passing a 3rd argument to `define()` is deprecated") is informational, not a deprecation of every
+  call.
+- Bullets that name no symbol (language and behaviour changes) are listed under `coverage.manual_review` in
+  `scan.json` and in the report, to read by hand.
+- `php -l`, class loading and the `null` argument check use the real PHP, so they cover a new version without any
+  rule: run them on it with `--php=docker` (the official `php:<version>-cli` image) or a binary of that version.
+
 ## Choosing the target PHP
 
 - `--target` decides **what is checked**: rules up to that version, Rector `UP_TO_PHP_xx`, PHPCompatibility
@@ -183,10 +218,9 @@ summarises the findings per level.
   own). One container per audit, without network, the repo mounted read-only, removed at the end; Composer
   stays on your machine with the container's PHP version as platform. Otherwise Homebrew `php@8.3` or your
   distribution's packages (`php8.3-cli`).
-- `latest` (the default) follows php.net: when PHP 8.5.13 is out, the target is 8.5.13. When a newer minor
-  than the rules cover is out (say 8.6.0), the target stays on the newest covered minor and the audit says
-  so; update the kit, or pass `--target=8.6.0` (accepted with a warning: changes made in 8.6 are not checked
-  by the scanner).
+- `latest` (the default) follows php.net to the newest release of any minor or major: when PHP 8.5.13 is out the
+  target is 8.5.13, and when 8.6.1 is out it is 8.6.1. Above the hand-written rules (8.5) the changes come from
+  php-src `UPGRADING` (see [Newer PHP versions](#newer-php-versions-than-the-rules)); the audit says so.
 
 ## What it checks
 
@@ -333,8 +367,9 @@ False positives: 15 random scanner findings per project, read by hand, before an
 - Class loading proves that classes **link** on the target PHP, not that the code behaves the same; it does
   not execute methods. Files that run code when included (entry scripts, templates) are skipped, not loaded, and
   every class file is loaded, also one the application only picks on an older PHP version.
-- The rule catalogue covers PHP 7.1 → 8.5 as published on php.net. Update it when a new PHP version is
-  released (`references/rules.md`).
+- The hand-written rule catalogue covers PHP 7.1 → 8.5 as published on php.net. Newer versions are checked with
+  rules generated from php-src `UPGRADING` (low confidence, symbols only) plus the runtime proof; adding
+  hand-written rules later is still better (`references/rules.md`).
 - PHPCompatibility 10 is still alpha; the scanner, `php -l` and class loading do not depend on it.
 - Supported: Linux, macOS, WSL. Native Windows is not tested (the scripts use `diff`, `git` and POSIX paths).
 

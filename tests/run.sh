@@ -152,23 +152,50 @@ grep -q '"docker/php/Dockerfile:1"' "$TMP/hints.json" || fail "PHP hint in docke
 grep -q '"value": "7.4"' "$TMP/hints.json" || fail "PHP hint in the CI workflow not found"
 echo "profile: ok"
 
-# --target=latest (the default) and a bare minor take the newest release from php.net; offline: LATEST_TARGET
+# --target=latest (the default) is the newest release of ANY minor or major from php.net, a bare minor is the newest
+# release of that minor; offline: LATEST_TARGET. A target above the hand-written rules (8.5) reads php-src UPGRADING
+# (here from the fixture, never from the network).
 mkdir -p "$TMP/releases"
+echo '{"version":"8.6.1"}' > "$TMP/releases/8.json"
 echo '{"version":"8.5.13"}' > "$TMP/releases/8.5.json"
-echo '{"version":"8.6.0"}' > "$TMP/releases/8.json"
 echo '{"version":"8.3.36"}' > "$TMP/releases/8.3.json"
-latest_of() { PHP_UPGRADE_AUDIT_RELEASES_URL="file://$TMP/releases/{version}.json" php "$DIR/scripts/audit.php" "$TMP/hints" --out="$TMP/st-latest" --skip=libs,phpcompat,rector "$@" 2> "$TMP/latest.err" \
+latest_of() { PHP_UPGRADE_AUDIT_RELEASES_URL="file://$TMP/releases/{version}.json" PHP_UPGRADE_AUDIT_UPGRADING_URL="file://$DIR/fixtures/upgrading/{branch}.txt" \
+  php "$DIR/scripts/audit.php" "$TMP/hints" --out="$TMP/st-latest" --skip=libs,phpcompat,rector "$@" 2> "$TMP/latest.err" \
   | xargs php -r 'echo json_decode(file_get_contents($argv[1]), true)["target"];'; }
-[ "$(latest_of)" = "8.5.13" ] || fail "default target is not the newest 8.5 release from php.net"
-grep -q 'PHP 8.6.0 is out' "$TMP/latest.err" || fail "no note that a newer PHP than the rules exists"
-[ "$(latest_of --target=latest)" = "8.5.13" ] || fail "--target=latest is not the newest release"
+[ "$(latest_of)" = "8.6.1" ] || fail "default target is not the newest release of any minor"
+grep -q 'newer than the hand-written rules' "$TMP/latest.err" || fail "no note that the target is above the rule catalogue"
+[ "$(latest_of --target=latest)" = "8.6.1" ] || fail "--target=latest is not the newest release"
+[ "$(latest_of --target=8.5)" = "8.5.13" ] || fail "--target=8.5 is not the newest 8.5 release"
+grep -q 'newer than the hand-written rules' "$TMP/latest.err" && fail "a target inside the catalogue got the generated-rules note"
 [ "$(latest_of --target=8.3)" = "8.3.36" ] || fail "--target=8.3 is not the newest 8.3 release"
 [ "$(latest_of --target=8.3.30)" = "8.3.30" ] || fail "an exact --target was changed"
+echo '{"version":"9.0.2"}' > "$TMP/releases/9.json"
+[ "$(latest_of)" = "9.0.2" ] || fail "a new major was not picked up by --target=latest"
+[ "$(latest_of --target=9.0.1)" = "9.0.1" ] || fail "--target=9.x was rejected"
+rm "$TMP/releases/9.json"
 [ "$(latest_of --offline)" = "$(php -r 'require $argv[1]; echo LATEST_TARGET;' "$DIR/scripts/lib.php")" ] || fail "--offline: target is not LATEST_TARGET"
 grep -q 'is out' "$TMP/latest.err" && fail "--offline still asked php.net"
+echo '{"error":"Unknown version"}' > "$TMP/releases/8.json"
 echo '{"error":"Unknown version"}' > "$TMP/releases/8.5.json"
 [ "$(latest_of)" = "8.5.12" ] || fail "an unusable php.net answer did not fall back to LATEST_TARGET"
+php "$DIR/scripts/scan_code.php" "$DIR/fixtures/plain-app" --target=6.4 > /dev/null 2>&1 && fail "--target below PHP 7 was accepted"
 echo "target latest: ok"
+
+# Rules generated from php-src UPGRADING for a target above the hand-written catalogue
+export PHP_UPGRADE_AUDIT_UPGRADING_URL="file://$DIR/fixtures/upgrading/{branch}.txt"
+php "$DIR/scripts/scan_code.php" "$DIR/fixtures/gap-app" --target=8.6.1 > "$TMP/gap.json" || fail "scan_code on a target above the catalogue failed"
+php "$DIR/tests/check_gap_rules.php" "$DIR/fixtures/gap-app" "$TMP/gap.json" || fail "generated UPGRADING rules differ from the fixture markers"
+php "$DIR/scripts/scan_code.php" "$DIR/fixtures/gap-app" --target=8.5.12 > "$TMP/gap85.json"
+grep -q '"generated": false' "$TMP/gap85.json" || fail "generated rules were used for a target inside the catalogue"
+grep -q '"rule": "G86' "$TMP/gap85.json" && fail "a G86 rule fired for target 8.5"
+# a major above the catalogue: the missing UPGRADING of 9.0 is reported, the scan still works
+php "$DIR/scripts/scan_code.php" "$DIR/fixtures/gap-app" --target=9.0.1 > "$TMP/gap9.json" || fail "scan with a PHP 9 target failed"
+grep -q 'PHP 9.0' "$TMP/gap9.json" || fail "the missing UPGRADING of the target minor was not reported in coverage.errors"
+# offline without a cache: no request, an error in coverage, exit 0
+PHP_UPGRADE_AUDIT_UPGRADING_URL="" php "$DIR/scripts/scan_code.php" "$DIR/fixtures/gap-app" --target=8.6.1 --offline > "$TMP/gapoff.json" 2>/dev/null \
+  || fail "scan_code --offline failed"
+unset PHP_UPGRADE_AUDIT_UPGRADING_URL
+echo "generated rules: ok"
 
 # Libraries committed into a repo without Composer: found with their versions and checked against the target
 php "$DIR/scripts/detect.php" "$DIR/fixtures/plain-app" > "$TMP/plain-profile.json"

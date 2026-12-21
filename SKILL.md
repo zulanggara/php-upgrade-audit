@@ -1,6 +1,6 @@
 ---
 name: php-upgrade-audit
-description: Read-only audit of how ready a PHP codebase (7.x or older 8.x; Laravel, Symfony, WordPress, CodeIgniter or plain PHP) is for a newer PHP 8 version, by default the latest PHP release (8.5.x) or any target such as 8.3.30. Finds removed, deprecated and behaviour-changing functions, syntax and helpers from PHP 7.1 to 8.5, each linked to its php.net / php-src / RFC source, proves it with php -l and by loading every class on the target PHP (local binary or Docker), checks Composer libraries (php constraint, abandoned packages, known security advisories, versions that support the target) and PHP extensions, compares framework versions, and produces a standardised HTML report with one page per repo and a full scan history. Never modifies the audited repo; secrets are redacted. Use when asked to check PHP 8.x compatibility, whether libraries support a PHP version, to audit before a PHP upgrade, or to assess a framework upgrade.
+description: Read-only audit of how ready a PHP codebase (7.x or older 8.x; Laravel, Symfony, WordPress, CodeIgniter or plain PHP) is for a newer PHP 8 version, by default the newest PHP release (any minor or major php.net lists, e.g. 8.6.x) or any target such as 8.3.30. Finds removed, deprecated and behaviour-changing functions, syntax and helpers from PHP 7.1 to 8.5 (hand-written rules) and, for newer releases, from php-src UPGRADING (generated, low confidence), each linked to its php.net / php-src / RFC source, proves it with php -l and by loading every class on the target PHP (local binary or Docker), checks Composer libraries (php constraint, abandoned packages, known security advisories, versions that support the target) and PHP extensions, compares framework versions, and produces a standardised HTML report with one page per repo and a full scan history. Never modifies the audited repo; secrets are redacted. Use when asked to check PHP 8.x compatibility, whether libraries support a PHP version, to audit before a PHP upgrade, or to assess a framework upgrade.
 argument-hint: "<repo>... [--target=8.5.12] [--lang=en|id] [--store=<dir>] [--name=<label>]"
 ---
 
@@ -18,8 +18,10 @@ When invoked as a command, `$ARGUMENTS` holds what the user typed after it, for 
 
 - every argument that is not an option: a repo to audit (several are fine, each becomes a page);
 - `--target=<version>`: the PHP version to move to. Without it use the version the user names in their
-  message, otherwise leave it out: the default `latest` is the newest PHP release of the newest minor the rules
-  cover (asked from php.net; 8.5.12 offline). A bare minor (`8.3`) means its newest release. Never pick a
+  message, otherwise leave it out: the default `latest` is the newest PHP release of any minor or major
+  (asked from php.net; 8.5.12 offline), so a new PHP version needs no update of this kit: above the hand-written
+  rules (8.5) the scanner generates rules from php-src UPGRADING. A bare minor (`8.3`) means its newest
+  release. Never pick a
   target yourself, and never lower it to the PHP that happens to be installed: that changes what is checked;
   a missing target PHP is solved with `--php` (see below);
 - `--lang=en|id`: report language; without it, the language the user writes in;
@@ -110,6 +112,13 @@ With no arguments, ask which repo(s) to audit and to which PHP version, then con
      the scanner did not see it: write a note for it (the location and count are its evidence; quote the log
      message). `in_repo: false` entries are in vendor or framework code: point to the package or framework
      upgrade instead.
+   - `scan.json` `coverage`: when the target is newer than the hand-written rules (`rules_cover`, now 8.5),
+     `generated` is true. Findings whose rule id starts with `G<minor>-` (e.g. `G86-110F`) come from the php-src
+     UPGRADING file of that PHP version: they are low confidence and say so. Read each against the code and prove
+     it on the target PHP; a replacement function named in a bullet is never a finding. `manual_review` lists the
+     bullets that name no function or constant (language and behaviour changes): read them by hand. `errors` or
+     `sources[].ok: false` means UPGRADING could not be read (offline, or that release has none yet): say so in the
+     notes and lean on the runtime proof (`--php=docker` or a PHP binary of the target, `php -l`, class loading).
    - Cross-check `phpcompat.json`; anything only PHPCompatibility found still has to be checked.
    - Prove doubtful behaviour by running a small snippet on the target PHP.
    - Vendor packages: `scripts/load_classes.php <repo> --vendor-only [--packages=a/b]` loads their classes.

@@ -15,7 +15,8 @@ Inputs to settle first (ask the user when they did not say):
 
 - **Repo(s)** to audit.
 - **Target PHP version**: what the user asked for (e.g. `8.3.30`); otherwise leave `--target` out: `latest`
-  is the newest PHP release of the newest minor the rules cover (asked from php.net, 8.5.12 offline); a bare
+  is the newest PHP release of any minor or major (asked from php.net, 8.5.12 offline; above the hand-written
+  rules, 8.5, rules are generated from php-src UPGRADING); a bare
   minor (`8.3`) means its newest release. Rules introduced after the target are not reported. Never choose a
   target yourself or lower it to the installed PHP; a missing target PHP is solved with `--php`.
 - **Report language**: `en` or `id` (the language the user writes in).
@@ -70,7 +71,11 @@ must then say which PHP ran the proof.
 2. **Find the production PHP version** if the repo does not state it (Dockerfile, CI, base image;
    `profile.json` lists the hints found).
 3. **Review** `<STORE>/<name>/scans/<id>/`: `report.json` (all tools combined), `scan.json`, `lint.json`,
-   `runtime.json`, `logs.json`, `libs.json`, `phpcompat.json`, `rector.json`. Order: must-fix (`wajib`), lint errors and
+   `runtime.json`, `logs.json`, `libs.json`, `phpcompat.json`, `rector.json`.
+   When `scan.json` `coverage.generated` is true the target is newer than the hand-written rules: findings with a
+   rule id `G<minor>-...` come from php-src UPGRADING (low confidence, read each against the code),
+   `coverage.manual_review` lists bullets that name no symbol (read them by hand) and `coverage.errors` means
+   UPGRADING could not be read (say so; rely on the runtime proof on the target PHP). Order: must-fix (`wajib`), lint errors and
    classes that fail to load → libraries and their security `advisories` → deprecated → behaviour changes
    (`perilaku`). Read the code around
    low/medium confidence findings and drop false positives. `guard_state`: `mati` = does not run on the target,

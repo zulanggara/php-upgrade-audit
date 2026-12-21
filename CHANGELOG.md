@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.4.0 (2026-12-21)
+
+A new PHP release no longer needs a new version of this kit. `--target=latest` follows php.net to the newest
+release of any minor or major, and a target above the hand-written rules (PHP 8.5) is checked with rules generated
+from php-src `UPGRADING`, plus the runtime proof on the real PHP.
+
+### Added
+
+- `scripts/upgrade_notes.php`: reads `UPGRADING` of every php-src branch after 8.5 up to the target (cached a day in
+  `tools/.upgrading`, `master` for a version without a branch, offline from the cache) and turns the functions,
+  methods, constants, class constants, INI directives and removed extensions its *Backward Incompatible Changes*,
+  *Deprecated Functionality*, *Removed Extensions*, *Changed Functions* and *INI* sections name into scanner rules
+  (`G<minor>-<n>`, low confidence, each citing the bullet). A function a bullet only recommends is never flagged, and
+  a bullet about one way of calling something ("Passing a 3rd argument ...") is informational. Bullets that name no
+  symbol are listed in `scan.json` `coverage.manual_review` and in the report.
+- `scan.json` `coverage` (rules cover, generated rules, sources read, errors, manual review) and a "Coverage" block on
+  the repo page of the report, in both languages.
+- Fixture `fixtures/gap-app` with a synthetic `UPGRADING`, and `tests/check_gap_rules.php`.
+
+### Changed
+
+- `--target=latest` (the default) is the newest release of any minor or major (`8.6.1` today), not the newest 8.5.x;
+  it asks php.net for PHP 8, 9, 10 ... until "Unknown version". `--target` accepts any version from PHP 7 up (it
+  rejected everything above 8.x before). Offline it is still 8.5.12.
+- The warning that a newer PHP is "not checked" and the advice to update the kit are replaced by a note that the
+  generated rules and the runtime proof apply. `audit.php` passes `--offline` to the scanner.
+- Rector falls back to its newest `UP_TO_PHP_*` set when the installed Rector has none for the target, and says so
+  (`rector.json` `note`); PHPCompatibility gets a note when the target is above the hand-written rules.
+- The English text of generated rules comes with the rule (`en`), also in the SARIF output.
+
 ## 1.3.0 (2026-10-23)
 
 The audit now finds `null` passed to built-in functions (deprecated since PHP 8.1), and reads runtime error

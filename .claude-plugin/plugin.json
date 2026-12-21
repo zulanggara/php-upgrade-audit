@@ -1,8 +1,8 @@
 {
   "name": "php-upgrade-audit",
   "displayName": "PHP Upgrade Audit",
-  "version": "1.3.0",
-  "description": "Read-only audit of a PHP codebase before a PHP 8.x upgrade (default target 8.5.12, any 8.x target): removed/deprecated/behaviour-changing code, php -l and class-loading proof, Composer libraries, framework comparison, and one HTML report with scan history.",
+  "version": "1.4.0",
+  "description": "Read-only audit of a PHP codebase before a PHP 8.x upgrade (default target: the newest PHP release, any 7.x-9.x target; versions newer than the rules are read from php-src UPGRADING): removed/deprecated/behaviour-changing code, php -l and class-loading proof, Composer libraries, framework comparison, and one HTML report with scan history.",
   "author": {
     "name": "Zul Anggara",
     "url": "https://github.com/zulanggara"
@@ -10,5 +10,18 @@
   "homepage": "https://github.com/zulanggara/php-upgrade-audit",
   "repository": "https://github.com/zulanggara/php-upgrade-audit",
   "license": "MIT",
-  "keywords": ["php", "php8", "upgrade", "migration", "audit", "compatibility", "rector", "phpcompatibility", "codeigniter", "laravel", "symfony", "wordpress"]
+  "keywords": [
+    "php",
+    "php8",
+    "upgrade",
+    "migration",
+    "audit",
+    "compatibility",
+    "rector",
+    "phpcompatibility",
+    "codeigniter",
+    "laravel",
+    "symfony",
+    "wordpress"
+  ]
 }

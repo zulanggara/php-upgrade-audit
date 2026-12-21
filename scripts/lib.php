@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/redact.php';
 
-/** Newest PHP minor version the rule catalogue covers. */
+/**
+ * Newest PHP minor version the hand-written rule catalogue (rules.php) covers. A target above it is not an error:
+ * scan_code.php then generates rules for the newer minors from php-src UPGRADING (upgrade_notes.php).
+ */
 const RULES_COVER = '8.5';
 /**
- * Newest release of RULES_COVER known when this kit was released. --target=latest (the default) asks php.net for
- * the newest release instead and falls back to this when php.net cannot be reached or --offline is given.
+ * Newest release known when this kit was released. --target=latest (the default) asks php.net for the newest
+ * release of any minor or major and falls back to this only when php.net cannot be reached or --offline is given.
  */
 const LATEST_TARGET = '8.5.12';
 const RELEASES_URL = 'https://www.php.net/releases/index.php?json&version={version}';
@@ -111,24 +114,47 @@ function absPath(string $path): string
 }
 
 /**
- * --target as a full version. No value or "latest": the newest release of the newest minor the rules cover
- * (RULES_COVER), from php.net; a minor alone ("8.3") becomes its newest release. Without network (--offline,
- * php.net unreachable) "latest" is LATEST_TARGET and a minor stays as given.
+ * --target as a full version. No value or "latest": the newest stable PHP release of any minor or major, from
+ * php.net (see newestRelease()); a minor alone ("8.3") becomes its newest release. Without network (--offline,
+ * php.net unreachable) "latest" is LATEST_TARGET and a minor stays as given. Any version from PHP 7 up is accepted:
+ * a target newer than RULES_COVER is checked with rules generated from php-src UPGRADING.
  */
 function targetFrom(array $argv): string
 {
     $t = opt($argv, 'target', 'latest');
+    $offline = opt($argv, 'offline') !== null;
     if ($t === 'latest' || $t === '1') {
-        return latestRelease(RULES_COVER, opt($argv, 'offline') !== null) ?? LATEST_TARGET;
+        return newestRelease($offline) ?? latestRelease(RULES_COVER, $offline) ?? LATEST_TARGET;
     }
-    if (!preg_match('/^[78]\.\d+(\.\d+)?$/', $t)) {
-        fwrite(STDERR, "Invalid --target=$t. Use a PHP version such as 8.3, 8.3.30 or 8.5.12, or --target=latest (the newest PHP " . RULES_COVER . " release).\n");
+    if (!preg_match('/^(\d+)\.\d+(\.\d+)?$/', $t, $m) || (int) $m[1] < 7) {
+        fwrite(STDERR, "Invalid --target=$t. Use a PHP version such as 8.3, 8.3.30 or 8.6.1, or --target=latest (the newest PHP release).\n");
         exit(1);
     }
     if (preg_match('/^\d+\.\d+$/', $t)) {
-        return latestRelease($t, opt($argv, 'offline') !== null) ?? $t;
+        return latestRelease($t, $offline) ?? $t;
     }
     return $t;
+}
+
+/**
+ * Newest stable release of all PHP majors according to php.net, or null when offline or unreachable. Asks the
+ * newest release of PHP 8, then 9, 10 ... until php.net answers "Unknown version", so a new major needs no update
+ * of this kit. Cached for a day like latestRelease().
+ */
+function newestRelease(bool $offline = false): ?string
+{
+    if ($offline) {
+        return null;
+    }
+    $best = null;
+    for ($major = 8; $major < 20; $major++) {
+        $v = latestRelease((string) $major);
+        if ($v === null) {
+            break;
+        }
+        $best = $v;
+    }
+    return $best;
 }
 
 /**

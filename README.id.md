@@ -6,8 +6,10 @@
 
 Perangkat audit **read-only** untuk memindahkan kode PHP ke versi PHP 8 yang lebih baru. Asalnya bisa PHP 7.x
 atau 8.x yang lebih lama, dengan Laravel, Symfony, WordPress, CodeIgniter, atau tanpa framework. Target
-default adalah **rilis PHP terbaru** dari versi minor terbaru yang dicakup aturan (ditanyakan ke php.net:
-saat ini 8.5.12, dan 8.5.12 bila offline). Target lain juga bisa, misalnya `--target=8.3.30`.
+default adalah **rilis PHP terbaru** dari minor atau major mana pun (ditanyakan ke php.net, dan 8.5.12 bila
+offline). Target lain juga bisa, misalnya `--target=8.3.30`. Rilis yang lebih baru dari aturan tulisan tangan
+(8.5) tidak perlu memperbarui perangkat ini: perubahannya dibaca dari `UPGRADING` php-src (lihat
+[PHP yang lebih baru dari aturan](#php-yang-lebih-baru-dari-aturan)).
 
 Dirancang untuk dijalankan oleh AI coding agent (skill atau plugin Claude Code, atau agent lain lewat
 `AGENTS.md`), tapi setiap langkahnya berupa script PHP biasa yang bisa Anda jalankan sendiri atau di CI.
@@ -69,10 +71,24 @@ Permintaan biasa juga bisa, Claude akan memilih skill-nya sendiri:
 
 > audit ~/src/toko-saya untuk PHP 8.3 dan sebutkan library mana yang menghalangi upgrade
 
+### PHP terbaru atau versi tertentu
+
+| Anda ingin | Minta / jalankan | Target yang dipakai |
+|---|---|---|
+| PHP terbaru | `/php-upgrade-audit ~/src/toko` (tanpa `--target`) atau `--target=latest` | rilis terbaru di php.net (saat ini `8.6.1`; offline `8.5.12`) |
+| Versi minor saja | `--target=8.3` | rilis terbaru 8.3 (mis. `8.3.36`) |
+| Versi persis | `--target=8.4.27` | tepat versi itu |
+| Major di atas 8 | `--target=9.0` | diterima; `UPGRADING`-nya dibaca bila php-src sudah punya, bila belum audit memberitahukannya |
+
+`php audit.php <repo> --out=<store>` dan `php audit.php <repo> --out=<store> --target=8.3` adalah dua kasus yang
+sama tanpa agent. Baris pertama yang tercetak adalah `Target: PHP <versi>` (dengan `(latest)` bila ditentukan dari
+php.net): periksa dulu sebelum membaca laporan. Di chat, kalimat biasa juga cukup: "audit ini untuk PHP terbaru",
+"audit ini untuk PHP 8.3".
+
 ### Meminta versi PHP tertentu
 
 Targetnya adalah versi yang Anda sebut: `8.3.30`, `8.4.27`, `8.5.12`, versi minor saja seperti `8.3` (rilis
-terbarunya), atau `latest` (default: rilis terbaru dari minor terbaru yang dicakup aturan). Perubahan yang
+terbarunya), atau `latest` (default: rilis terbaru dari minor atau major mana pun). Perubahan yang
 baru muncul setelah target tidak dilaporkan (audit untuk 8.3 tidak menampilkan deprecation 8.4/8.5), dan
 Rector serta PHPCompatibility memeriksa terhadap versi minor target. Untuk bukti runtime (`php -l`, memuat
 class) agent butuh versi PHP itu terpasang, atau Docker (`--php=docker`), dan akan memberi tahu kalau
@@ -174,6 +190,26 @@ Exit code setiap script: `0` ok, `1` salah pemakaian, `2` masalah environment (m
 `4` `render.php` menolak menulis laporan yang masih memuat rahasia, `10` ada temuan di tingkat `--fail-on` atau di atasnya (`wajib` > `deprecated` > `perilaku`). Akhir output
 merangkum jumlah temuan per tingkat.
 
+## PHP yang lebih baru dari aturan
+
+Katalog aturan (`scripts/rules.php`) ditulis tangan dan berhenti di PHP 8.5. Target yang lebih baru bukan error dan
+tidak perlu memperbarui perangkat ini:
+
+- `--target=latest` (default) menanyakan rilis terbaru ke php.net dari minor atau major mana pun, jadi 8.6, 8.7 atau
+  9.0 langsung terpakai begitu dirilis.
+- Untuk tiap minor setelah 8.5 sampai target, `scripts/upgrade_notes.php` membaca file `UPGRADING` branch php-src
+  itu (di-cache sehari di `tools/.upgrading`; `master` bila versinya belum punya branch) dan mengubah fungsi,
+  method, konstanta, konstanta class, direktif INI, serta ekstensi yang dihapus di bagian *Backward Incompatible
+  Changes*, *Deprecated Functionality*, *Removed Extensions* dan *Changed Functions* menjadi aturan scanner. Id-nya
+  `G<minor>-<n>`, **berkeyakinan rendah**, dan mengutip butirnya.
+- Fungsi yang hanya *disarankan* oleh sebuah butir ("Use `is_int()` instead") tidak pernah ditandai. Butir yang
+  menyangkut satu cara pemanggilan ("Passing a 3rd argument to `define()` is deprecated") bersifat informasi,
+  bukan deprecation untuk setiap pemanggilan.
+- Butir yang tidak menyebut simbol (perubahan bahasa dan perilaku) tercantum di `coverage.manual_review` pada
+  `scan.json` dan di laporan, untuk dibaca manual.
+- `php -l`, memuat class, dan pemeriksaan argumen `null` memakai PHP yang sebenarnya, jadi mencakup versi baru tanpa
+  aturan: jalankan di versi itu dengan `--php=docker` (image resmi `php:<versi>-cli`) atau binary versi tersebut.
+
 ## Memilih versi PHP target
 
 - `--target` menentukan **apa yang diperiksa**: aturan sampai versi itu, Rector `UP_TO_PHP_xx`,
@@ -185,10 +221,10 @@ merangkum jumlah temuan per tingkat.
   sendiri). Satu container per audit, tanpa jaringan, repo di-mount read-only, dihapus di akhir; Composer tetap
   jalan di mesin Anda dengan versi PHP container sebagai platform. Selain itu: Homebrew `php@8.3` atau paket
   distribusi (`php8.3-cli`).
-- `latest` (default) mengikuti php.net: saat PHP 8.5.13 rilis, targetnya 8.5.13. Bila sudah ada minor yang lebih
-  baru dari cakupan aturan (mis. 8.6.0), target tetap di minor terbaru yang dicakup dan audit memberitahukannya;
-  perbarui kit ini, atau berikan `--target=8.6.0` (diterima dengan peringatan: perubahan di 8.6 tidak diperiksa
-  scanner).
+- `latest` (default) mengikuti php.net ke rilis terbaru dari minor atau major mana pun: saat PHP 8.5.13 rilis
+  targetnya 8.5.13, dan saat 8.6.1 rilis targetnya 8.6.1. Di atas aturan tulisan tangan (8.5), perubahannya
+  diambil dari `UPGRADING` php-src (lihat [PHP yang lebih baru dari aturan](#php-yang-lebih-baru-dari-aturan));
+  audit memberitahukannya.
 
 ## Yang diperiksa
 
@@ -336,7 +372,9 @@ yang dihasilkannya.
 - Memuat class membuktikan bahwa class bisa **di-link** di PHP target, bukan bahwa perilakunya sama. Method
   tidak dijalankan. File yang menjalankan kode saat di-include (script entry, template) dilewati, tidak dimuat,
   dan setiap file class tetap dimuat, termasuk yang hanya dipakai aplikasi di versi PHP lama.
-- Katalog aturan mencakup PHP 7.1 → 8.5 sesuai php.net. Perbarui saat ada versi PHP baru (`references/rules.md`).
+- Katalog aturan tulisan tangan mencakup PHP 7.1 → 8.5 sesuai php.net. Versi yang lebih baru diperiksa dengan aturan yang
+  dibuat otomatis dari `UPGRADING` php-src (keyakinan rendah, hanya simbol) ditambah bukti runtime; menambah aturan tulisan
+  tangan tetap lebih baik (`references/rules.md`).
 - PHPCompatibility 10 masih alpha; scanner, `php -l`, dan pemuatan class tidak bergantung padanya.
 - Didukung: Linux, macOS, WSL. Windows native belum diuji (script memakai `diff`, `git`, dan path POSIX).
 

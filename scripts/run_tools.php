@@ -67,6 +67,7 @@ if ($only === null || $only === 'phpcompat') {
     writeJson("$outDir/phpcompat.json", [
         'tool' => 'phpcompat',
         'testVersion' => $minor,
+        'note' => version_compare($minor, RULES_COVER, '>') ? "PHPCompatibility only knows the changes of the PHP versions in its release; for PHP $minor check the generated UPGRADING rules and the runtime proof as well." : null,
         'ok' => is_array($raw),
         'stderr' => $raw === null ? substr($stderr . $stdout, 0, 2000) : null,
         'totals' => $raw['totals'] ?? null,
@@ -77,6 +78,18 @@ if ($only === null || $only === 'phpcompat') {
 
 if ($only === null || $only === 'rector') {
     $constant = 'UP_TO_PHP_' . str_replace('.', '', $minor);
+    // A target newer than the installed Rector knows: use its newest set and say so (setup.sh installs the newest Rector).
+    $levelFile = toolsVendor() . '/rector/rector/src/Set/ValueObject/LevelSetList.php';
+    $available = is_file($levelFile) && preg_match_all('/const (UP_TO_PHP_\d+)\b/', (string) file_get_contents($levelFile), $lv) ? array_unique($lv[1]) : [];
+    $rectorNote = null;
+    if ($available !== [] && !in_array($constant, $available, true)) {
+        $num = fn (string $c): int => (int) substr($c, 10);
+        usort($available, fn ($a, $b) => $num($a) <=> $num($b));
+        $below = array_values(array_filter($available, fn ($c) => $num($c) <= $num($constant)));
+        $chosen = $below === [] ? $available[0] : end($below);
+        $rectorNote = "The installed Rector has no set for PHP $minor; it ran $chosen. Re-run scripts/setup.sh to get a newer Rector.";
+        $constant = $chosen;
+    }
     $skip = var_export(array_map(fn ($e) => "$repo/$e/*", $excludes), true);
     $repoLit = var_export($repo, true);
     $cacheLit = var_export(opt($argv, 'cache', $outDir . '/rector-cache'), true);
@@ -110,6 +123,7 @@ if ($only === null || $only === 'rector') {
     writeJson("$outDir/rector.json", [
         'tool' => 'rector',
         'set' => $constant,
+        'note' => $rectorNote,
         'ok' => is_array($raw),
         'stderr' => $raw === null ? substr($stderr . $stdout, 0, 2000) : null,
         'hint' => $raw === null && str_contains($stderr . $stdout, 'Allowed memory size') ? "Rector ran out of memory ($memory). Re-run audit.php with --memory=4G (or more), or --skip=rector." : null,
