@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.4.1 (2026-12-21)
+
+Fixes the version label of generated rules for a version that has no php-src release branch yet, and proves that a
+new major needs no update of the kit.
+
+### Fixed
+
+- php-src `master` is PHP 8.7 while PHP 9.0 has no branch, and a PHP 9.0 target used to label master's notes as 9.0
+  and never read 8.7. The version is now taken from the first line of the file ("PHP 8.7 UPGRADE NOTES"): 8.7 is
+  read as 8.7, and a missing 9.0 is reported together with the version master actually is.
+
+### Changed
+
+- Minors of a major are consecutive: after the first one that does not exist, the rest of that major is skipped
+  (fewer requests when the target is a new major).
+
+### Added
+
+- Test with php.net at PHP 10 and the kit unchanged: no `--target` resolves to 10.0.1 and reads every `UPGRADING`
+  from 8.6 to 10.0, skipping the minor that does not exist. Tests for the master case.
+- README (en, id): a new PHP major needs no update of the kit; how master is labelled.
+
 ## 1.4.0 (2026-12-21)
 
 A new PHP release no longer needs a new version of this kit. `--target=latest` follows php.net to the newest

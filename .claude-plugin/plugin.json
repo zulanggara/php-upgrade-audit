@@ -1,7 +1,7 @@
 {
   "name": "php-upgrade-audit",
   "displayName": "PHP Upgrade Audit",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Read-only audit of a PHP codebase before a PHP 8.x upgrade (default target: the newest PHP release, any 7.x-9.x target; versions newer than the rules are read from php-src UPGRADING): removed/deprecated/behaviour-changing code, php -l and class-loading proof, Composer libraries, framework comparison, and one HTML report with scan history.",
   "author": {
     "name": "Zul Anggara",
