@@ -195,10 +195,15 @@ needs no update of the kit:
 - `--target=latest` (the default) asks php.net for the newest release of any minor or major, so 8.6, 8.7 or 9.0 are
   picked up as soon as they are released.
 - For every minor after 8.5 up to the target, `scripts/upgrade_notes.php` reads the `UPGRADING` file of that php-src
-  branch (cached for a day in `tools/.upgrading`; `master` for a version without a branch yet) and turns the
+  branch (cached for a day in `tools/.upgrading`) and turns the
   functions, methods, constants, class constants, INI directives and removed extensions named in its *Backward
   Incompatible Changes*, *Deprecated Functionality*, *Removed Extensions* and *Changed Functions* sections into scanner
   rules. They have the ids `G<minor>-<n>`, **low confidence**, and cite the bullet.
+- The kit does not need an update when a new PHP major comes out: `latest` asks php.net for PHP 8, 9, 10 ... in turn, so with
+  no `--target` an audit for PHP 10 reads the `UPGRADING` of every version after 8.5 up to 10.0.
+- A version without a release branch yet is read from php-src `master`, labelled with the version **the file names in
+  its first line** (today `master` is PHP 8.7, so a PHP 9.0 target reads 8.6 and 8.7 and reports that 9.0 is not
+  available yet; it never calls 8.7's notes 9.0's).
 - A function a bullet only *recommends* ("Use `is_int()` instead") is never flagged. A bullet that is about one way of
   calling something ("Passing a 3rd argument to `define()` is deprecated") is informational, not a deprecation of every
   call.

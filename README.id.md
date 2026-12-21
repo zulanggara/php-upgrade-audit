@@ -198,10 +198,15 @@ tidak perlu memperbarui perangkat ini:
 - `--target=latest` (default) menanyakan rilis terbaru ke php.net dari minor atau major mana pun, jadi 8.6, 8.7 atau
   9.0 langsung terpakai begitu dirilis.
 - Untuk tiap minor setelah 8.5 sampai target, `scripts/upgrade_notes.php` membaca file `UPGRADING` branch php-src
-  itu (di-cache sehari di `tools/.upgrading`; `master` bila versinya belum punya branch) dan mengubah fungsi,
+  itu (di-cache sehari di `tools/.upgrading`) dan mengubah fungsi,
   method, konstanta, konstanta class, direktif INI, serta ekstensi yang dihapus di bagian *Backward Incompatible
   Changes*, *Deprecated Functionality*, *Removed Extensions* dan *Changed Functions* menjadi aturan scanner. Id-nya
   `G<minor>-<n>`, **berkeyakinan rendah**, dan mengutip butirnya.
+- Perangkat ini tidak perlu diperbarui saat PHP major baru rilis: `latest` menanyakan PHP 8, 9, 10 ... berurutan ke php.net,
+  jadi tanpa `--target` audit untuk PHP 10 membaca `UPGRADING` semua versi setelah 8.5 sampai 10.0.
+- Versi yang belum punya branch rilis dibaca dari `master` php-src dan diberi label **versi yang disebut baris
+  pertama file itu** (saat ini `master` adalah PHP 8.7, jadi target PHP 9.0 membaca 8.6 dan 8.7 lalu melaporkan
+  bahwa 9.0 belum tersedia; catatan 8.7 tidak pernah diberi label 9.0).
 - Fungsi yang hanya *disarankan* oleh sebuah butir ("Use `is_int()` instead") tidak pernah ditandai. Butir yang
   menyangkut satu cara pemanggilan ("Passing a 3rd argument to `define()` is deprecated") bersifat informasi,
   bukan deprecation untuk setiap pemanggilan.

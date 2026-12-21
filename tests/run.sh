@@ -191,6 +191,31 @@ grep -q '"rule": "G86' "$TMP/gap85.json" && fail "a G86 rule fired for target 8.
 # a major above the catalogue: the missing UPGRADING of 9.0 is reported, the scan still works
 php "$DIR/scripts/scan_code.php" "$DIR/fixtures/gap-app" --target=9.0.1 > "$TMP/gap9.json" || fail "scan with a PHP 9 target failed"
 grep -q 'PHP 9.0' "$TMP/gap9.json" || fail "the missing UPGRADING of the target minor was not reported in coverage.errors"
+# a version without a release branch: php-src master is used and labelled with the version its first line names
+php "$DIR/scripts/scan_code.php" "$DIR/fixtures/gap-app" --target=8.7.0 > "$TMP/gap87.json" || fail "scan with a target that only exists on php-src master failed"
+grep -q '"rule": "G87-' "$TMP/gap87.json" || fail "the PHP 8.7 rules from master were not generated"
+grep -q 'master (in development)' "$TMP/gap87.json" || fail "master was not reported as the source of the PHP 8.7 rules"
+# target 9.0 while master is still 8.7: 8.7 is read as 8.7, 9.0 is reported as not available and says why
+grep -q '"rule": "G87-' "$TMP/gap9.json" || fail "PHP 8.7 (master) was not read for a PHP 9.0 target"
+grep -q 'php-src master is PHP 8.7' "$TMP/gap9.json" || fail "the error for a missing PHP 9.0 UPGRADING does not say that master is PHP 8.7"
+grep -q '"rule": "G90-' "$TMP/gap9.json" && fail "the notes of master (8.7) were labelled as PHP 9.0"
+# The kit is not updated but php.net is already at PHP 10: no --target means the newest release, and every
+# UPGRADING in between (8.6, 9.0, 9.1, 9.2, 10.0) is read; the minor that does not exist (8.7) is skipped.
+G10="$TMP/php10"; mkdir -p "$G10/rel" "$G10/up" "$G10/app"
+echo '{"version":"8.6.1"}' > "$G10/rel/8.json"; echo '{"version":"9.2.0"}' > "$G10/rel/9.json"; echo '{"version":"10.0.1"}' > "$G10/rel/10.json"
+cp "$DIR/fixtures/upgrading/PHP-8.6.txt" "$G10/up/PHP-8.6.txt"
+for v in "9.0 gapfx9" "9.1 gapfx91" "9.2 gapfx92" "10.0 gapfx10"; do
+  set -- $v
+  printf 'PHP %s UPGRADE NOTES\n\n1. Deprecated Functionality\n\n========================================\n1. Deprecated Functionality\n========================================\n\n- Standard:\n  . The %s_old() function is now deprecated. Use %s_new() instead.\n' "$1" "$2" "$2" > "$G10/up/PHP-$1.txt"
+done
+printf '<?php\n$a = gapfx9_old(); $b = gapfx92_old(); $c = gapfx10_old(); $d = gapfx10_new();\n' > "$G10/app/a.php"
+PHP_UPGRADE_AUDIT_RELEASES_URL="file://$G10/rel/{version}.json" PHP_UPGRADE_AUDIT_UPGRADING_URL="file://$G10/up/{branch}.txt" \
+  php "$DIR/scripts/audit.php" "$G10/app" --out="$G10/st" --name=php10 --skip=libs,phpcompat,rector,logs > "$G10/out.txt" 2> "$G10/err.txt" || fail "audit without --target failed when php.net is at PHP 10"
+grep -q 'Target: PHP 10.0.1 (latest)' "$G10/err.txt" || fail "no --target did not resolve to the newest release (PHP 10.0.1)"
+php -r '$d = json_decode(file_get_contents($argv[1]), true); $c = $d["scan"]["coverage"];
+  exit($c["minors"] === ["8.6", "9.0", "9.1", "9.2", "10.0"] && $c["errors"] === [] && count($d["scan"]["findings"]) === 3 ? 0 : 1);' "$(cat "$G10/out.txt")" \
+  || fail "PHP 10: the UPGRADING files in between were not all read, or the findings are not the three old functions"
+echo "php 10 (no update needed): ok"
 # offline without a cache: no request, an error in coverage, exit 0
 PHP_UPGRADE_AUDIT_UPGRADING_URL="" php "$DIR/scripts/scan_code.php" "$DIR/fixtures/gap-app" --target=8.6.1 --offline > "$TMP/gapoff.json" 2>/dev/null \
   || fail "scan_code --offline failed"

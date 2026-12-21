@@ -45,38 +45,69 @@ function gapRules(string $target, bool $offline = false): array
     if (version_compare($targetMinor, RULES_COVER, '<=')) {
         return $result;
     }
-    foreach (gapMinorsToRead($targetMinor) as $probe) {
-        [$minor, $mayBeMissing] = $probe;
-        $src = fetchUpgrading($minor, $minor === $targetMinor, $offline);
+    $missing = [];
+    $stopMajor = null;
+    foreach (gapMinorsToRead($targetMinor) as [$minor, $mayBeMissing]) {
+        // Minors of a major are consecutive: after the first one that does not exist, the rest of that major is skipped.
+        if ($stopMajor !== null && explode('.', $minor)[0] === $stopMajor) {
+            continue;
+        }
+        $src = fetchUpgrading("PHP-$minor", $offline);
         if ($src['text'] === null) {
-            if (!$mayBeMissing) {
-                $result['errors'][] = "PHP $minor: " . $src['error'];
-                $result['sources'][] = ['minor' => $minor, 'url' => $src['url'], 'ok' => false, 'error' => $src['error']];
+            $missing[$minor] = [$mayBeMissing, $src];
+            if ($mayBeMissing) {
+                $stopMajor = explode('.', $minor)[0];
             }
             continue;
         }
-        $bullets = parseUpgrading($src['text']);
-        $made = 0;
-        $manual = 0;
-        $n = 0;
-        foreach ($bullets as $b) {
-            $rules = rulesFromBullet($b, $minor, ++$n, $src['url']);
-            if ($rules === []) {
-                if (in_array($b['cat'], ['bc', 'dep', 'removed'], true)) {
-                    $manual++;
-                    if (count($result['manual']) < UPGRADING_MAX_MANUAL) {
-                        $result['manual'][] = ['minor' => $minor, 'section' => $b['title'], 'ext' => $b['ext'], 'text' => cut($b['text'], 420), 'url' => $src['url']];
-                    }
-                }
-                continue;
-            }
-            $made += count($rules);
-            array_push($result['rules'], ...$rules);
-        }
-        $result['minors'][] = $minor;
-        $result['sources'][] = ['minor' => $minor, 'url' => $src['url'], 'ok' => true, 'from' => $src['from'], 'bullets' => count($bullets), 'rules' => $made, 'manual_review' => $manual];
+        addUpgrading($result, $minor, $src);
     }
+    // A minor without a release branch yet (the target may be in development): php-src master holds its notes. The
+    // file names its own version in the first line, and that version is what the rules are labelled with: master is
+    // PHP 8.7 today, not 9.0, and calling it 9.0 would hide the changes of 8.7.
+    $masterMinor = null;
+    if ($missing !== []) {
+        $master = fetchUpgrading('master', $offline);
+        $masterMinor = $master['text'] !== null && preg_match('/^PHP (\d+\.\d+) UPGRADE NOTES/m', $master['text'], $m) ? $m[1] : null;
+        if ($masterMinor !== null && version_compare($masterMinor, RULES_COVER, '>') && version_compare($masterMinor, $targetMinor, '<=') && !in_array($masterMinor, $result['minors'], true)) {
+            addUpgrading($result, $masterMinor, ['from' => ($master['from'] ?? '') . ', master (in development)'] + $master);
+            unset($missing[$masterMinor]);
+        }
+    }
+    foreach ($missing as $minor => [$mayBeMissing, $src]) {
+        if (!$mayBeMissing) {
+            $why = $src['error'] . ($masterMinor !== null && $masterMinor !== $minor ? " (php-src master is PHP $masterMinor)" : '');
+            $result['errors'][] = "PHP $minor: $why";
+            $result['sources'][] = ['minor' => $minor, 'url' => $src['url'], 'ok' => false, 'error' => $why];
+        }
+    }
+    usort($result['sources'], fn ($x, $y) => version_compare($x['minor'], $y['minor']));
     return $result;
+}
+
+/** Rules and manual review items of one UPGRADING file, added to $result. */
+function addUpgrading(array &$result, string $minor, array $src): void
+{
+    $bullets = parseUpgrading($src['text']);
+    $made = 0;
+    $manual = 0;
+    $n = 0;
+    foreach ($bullets as $b) {
+        $rules = rulesFromBullet($b, $minor, ++$n, $src['url']);
+        if ($rules === []) {
+            if (in_array($b['cat'], ['bc', 'dep', 'removed'], true)) {
+                $manual++;
+                if (count($result['manual']) < UPGRADING_MAX_MANUAL) {
+                    $result['manual'][] = ['minor' => $minor, 'section' => $b['title'], 'ext' => $b['ext'], 'text' => cut($b['text'], 420), 'url' => $src['url']];
+                }
+            }
+            continue;
+        }
+        $made += count($rules);
+        array_push($result['rules'], ...$rules);
+    }
+    $result['minors'][] = $minor;
+    $result['sources'][] = ['minor' => $minor, 'url' => $src['url'], 'ok' => true, 'from' => $src['from'], 'bullets' => count($bullets), 'rules' => $made, 'manual_review' => $manual];
 }
 
 /**
@@ -109,41 +140,35 @@ function gapMinorsToRead(string $targetMinor): array
 }
 
 /**
- * UPGRADING of one minor. The release branch (PHP-8.6) first; master only for the target minor, which may not have
- * a branch yet. Cached for a day in tools/.upgrading (the cache is used however old when $offline).
+ * UPGRADING of one php-src branch ("PHP-8.6" or "master"). Cached for a day in tools/.upgrading (the cache is used
+ * however old when $offline).
  *
  * @return array{text: ?string, url: string, from: ?string, error: ?string}
  */
-function fetchUpgrading(string $minor, bool $isTarget, bool $offline): array
+function fetchUpgrading(string $branch, bool $offline): array
 {
     $custom = getenv('PHP_UPGRADE_AUDIT_UPGRADING_URL') ?: null;
     $cacheDir = dirname(__DIR__) . '/tools/.upgrading';
-    $branches = ["PHP-$minor", ...($isTarget ? ['master'] : [])];
-    $lastError = 'not found';
-    foreach ($branches as $branch) {
-        $page = str_replace('{branch}', $branch, UPGRADING_PAGE);
-        $cacheFile = "$cacheDir/" . ($branch === 'master' ? "master-$minor" : $branch) . '.txt';
-        if ($custom === null && is_file($cacheFile) && ($offline || filemtime($cacheFile) > time() - 86400)) {
-            $text = (string) file_get_contents($cacheFile);
-            if ($text !== '') {
-                return ['text' => $text, 'url' => $page, 'from' => 'cache', 'error' => null];
-            }
+    $page = str_replace('{branch}', $branch, UPGRADING_PAGE);
+    $cacheFile = "$cacheDir/$branch.txt";
+    if ($custom === null && is_file($cacheFile) && ($offline || filemtime($cacheFile) > time() - 86400)) {
+        $text = (string) file_get_contents($cacheFile);
+        if ($text !== '') {
+            return ['text' => $text, 'url' => $page, 'from' => 'cache', 'error' => null];
         }
-        if ($offline) {
-            $lastError = 'offline and not in the cache (tools/.upgrading)';
-            continue;
-        }
-        $ctx = stream_context_create(['http' => ['timeout' => 12, 'user_agent' => 'php-upgrade-audit']]);
-        $text = @file_get_contents(str_replace('{branch}', $branch, $custom ?? UPGRADING_URL), false, $ctx);
-        if (is_string($text) && str_contains($text, 'UPGRADE NOTES')) {
-            if ($custom === null && (is_dir($cacheDir) || @mkdir($cacheDir, 0755, true)) && is_writable($cacheDir)) {
-                @file_put_contents($cacheFile, $text);
-            }
-            return ['text' => $text, 'url' => $page, 'from' => $custom === null ? 'network' : 'override', 'error' => null];
-        }
-        $lastError = 'php-src has no UPGRADING for this branch yet, or php-src could not be reached';
     }
-    return ['text' => null, 'url' => str_replace('{branch}', $branches[0], UPGRADING_PAGE), 'from' => null, 'error' => $lastError];
+    if ($offline) {
+        return ['text' => null, 'url' => $page, 'from' => null, 'error' => 'offline and not in the cache (tools/.upgrading)'];
+    }
+    $ctx = stream_context_create(['http' => ['timeout' => 12, 'user_agent' => 'php-upgrade-audit']]);
+    $text = @file_get_contents(str_replace('{branch}', $branch, $custom ?? UPGRADING_URL), false, $ctx);
+    if (is_string($text) && str_contains($text, 'UPGRADE NOTES')) {
+        if ($custom === null && (is_dir($cacheDir) || @mkdir($cacheDir, 0755, true)) && is_writable($cacheDir)) {
+            @file_put_contents($cacheFile, $text);
+        }
+        return ['text' => $text, 'url' => $page, 'from' => $custom === null ? 'network' : 'override', 'error' => null];
+    }
+    return ['text' => null, 'url' => $page, 'from' => null, 'error' => 'php-src has no UPGRADING for this branch yet, or php-src could not be reached'];
 }
 
 /**

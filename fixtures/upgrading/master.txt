@@ -1,0 +1,10 @@
+PHP 8.7 UPGRADE NOTES (fixture: synthetic text; the php-src master of a version that has no release branch yet)
+
+1. Deprecated Functionality
+
+========================================
+1. Deprecated Functionality
+========================================
+
+- Standard:
+  . The gapfx_master_old() function is now deprecated. Use gapfx_master_new() instead.
